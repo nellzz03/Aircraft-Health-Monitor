@@ -241,7 +241,7 @@ class AerisAPIService:
 
 
 SERVICE = AerisAPIService()
-UI_DIR = PROJECT_ROOT / "ui"
+UI_DIR = PROJECT_ROOT / "ui" / "dist" / "public"
 
 
 class AerisHTTPHandler(BaseHTTPRequestHandler):
@@ -274,26 +274,35 @@ class AerisHTTPHandler(BaseHTTPRequestHandler):
 
         # 1. Serve Static UI Assets & SPA Routes
         if path in ("/", "/index.html", "/dashboard", "/login", "/fleet", "/aircraft", "/engines", "/telemetry", "/maintenance", "/alerts", "/analytics", "/reports", "/profile", "/admin"):
-            index_file = UI_DIR / "index.html"
-            if index_file.exists():
-                self._set_headers(200, content_type="text/html; charset=utf-8")
-                with open(index_file, "rb") as f:
+            req_path = "/index.html"
+        else:
+            req_path = path
+
+        file_path = (UI_DIR / req_path.lstrip("/")).resolve()
+        
+        try:
+            # Prevent directory traversal
+            file_path.relative_to(UI_DIR)
+            if file_path.exists() and file_path.is_file():
+                ext = file_path.suffix.lower()
+                c_types = {
+                    ".html": "text/html; charset=utf-8",
+                    ".js": "application/javascript; charset=utf-8",
+                    ".css": "text/css; charset=utf-8",
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".svg": "image/svg+xml",
+                    ".ico": "image/x-icon",
+                    ".json": "application/json"
+                }
+                c_type = c_types.get(ext, "application/octet-stream")
+                self._set_headers(200, content_type=c_type)
+                with open(file_path, "rb") as f:
                     self.wfile.write(f.read())
                 return
-        elif path == "/styles.css":
-            css_file = UI_DIR / "styles.css"
-            if css_file.exists():
-                self._set_headers(200, content_type="text/css; charset=utf-8")
-                with open(css_file, "rb") as f:
-                    self.wfile.write(f.read())
-                return
-        elif path == "/app.js":
-            js_file = UI_DIR / "app.js"
-            if js_file.exists():
-                self._set_headers(200, content_type="application/javascript; charset=utf-8")
-                with open(js_file, "rb") as f:
-                    self.wfile.write(f.read())
-                return
+        except ValueError:
+            pass # Invalid path (directory traversal)
 
         # 2. Public / Auth API Endpoints
         if path == "/health":

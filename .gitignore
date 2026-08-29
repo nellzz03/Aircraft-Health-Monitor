@@ -24,3 +24,7 @@ env/
 # System / OS files
 .DS_Store
 Thumbs.db
+
+# Zip archives
+*.zip
+
